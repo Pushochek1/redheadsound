@@ -1,0 +1,51 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Core">
+      <UniqueIdentifier>{11111111-1111-1111-1111-111111111111}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Modules">
+      <UniqueIdentifier>{22222222-2222-2222-2222-222222222222}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="CatchFiles">
+      <UniqueIdentifier>{33333333-3333-3333-3333-333333333333}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="main.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="Core.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
+    <ClCompile Include="Account.cpp">
+      <Filter>Modules</Filter>
+    </ClCompile>
+    <ClCompile Include="Catalog.cpp">
+      <Filter>Modules</Filter>
+    </ClCompile>
+    <ClCompile Include="Payment.cpp">
+      <Filter>Modules</Filter>
+    </ClCompile>
+    <ClCompile Include="Top250.cpp">
+      <Filter>Modules</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Core.h">
+      <Filter>Core</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="AccountCatch.inc">
+      <Filter>CatchFiles</Filter>
+    </None>
+    <None Include="CatalogCatch.inc">
+      <Filter>CatchFiles</Filter>
+    </None>
+    <None Include="PaymentCatch.inc">
+      <Filter>CatchFiles</Filter>
+    </None>
+    <None Include="README.md" />
+  </ItemGroup>
+</Project>

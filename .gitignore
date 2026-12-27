@@ -1,0 +1,16 @@
+# --- артефакты сборки Visual Studio ---
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.ilk
+*.pdb
+*.obj
+*.exe
+Debug/
+Release/
+
+# --- локальные данные приложения ---
+userdata.tsv
+userdata.tsv.tmp
