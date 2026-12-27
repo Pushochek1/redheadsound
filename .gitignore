@@ -15,3 +15,5 @@ Release/
 # --- локальные данные приложения ---
 userdata.tsv
 userdata.tsv.tmp
+catalog.tsv
+catalog.tsv.tmp

@@ -28,7 +28,7 @@ if not defined VCVARS goto no_vs
 call "%VCVARS%" >nul
 if errorlevel 1 goto no_vs
 
-cl /nologo /std:c++17 /utf-8 /EHsc /W4 /O2 /Fe:RedHeadSound.exe main.cpp Core.cpp Account.cpp Catalog.cpp Payment.cpp Top250.cpp
+cl /nologo /std:c++17 /utf-8 /EHsc /W4 /O2 /Fe:RedHeadSound.exe main.cpp Core.cpp Account.cpp Catalog.cpp Payment.cpp Top250.cpp Admin.cpp
 if errorlevel 1 goto build_failed
 
 del /q *.obj >nul 2>&1

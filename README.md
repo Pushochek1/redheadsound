@@ -17,6 +17,9 @@
 Рядом с `.exe` при первом сохранении появится `userdata.tsv` — там профиль, подписка и
 позиции просмотра.
 
+Проверить функции администратора: пункт **`5`** главного меню, логин **`admin`**, пароль
+**`admin123`** — добавление, изменение и удаление фильмов (каталог пишется в `catalog.tsv`).
+
 ### Если что-то пошло не так
 
 | Что видно | Что сделать |
@@ -47,7 +50,7 @@
 1. *File → New → Project → Empty Project (C++)*, имя `RedHeadSound`.
 2. Скопируйте в папку проекта все `.cpp`, `.h`, `.inc`.
 3. *Solution Explorer* → правой кнопкой по *Source Files* → *Add → Existing Item…* (`Shift+Alt+A`):
-   `main.cpp`, `Core.cpp`, `Account.cpp`, `Catalog.cpp`, `Payment.cpp`, `Top250.cpp`, `Core.h`;
+   `main.cpp`, `Core.cpp`, `Account.cpp`, `Catalog.cpp`, `Payment.cpp`, `Top250.cpp`, `Admin.cpp`, `Core.h`;
    потом так же добавьте `AccountCatch.inc`, `CatalogCatch.inc`, `PaymentCatch.inc`
    (в диалоге смените фильтр на **All Files (\*.\*)**).
 4. *Properties* (по проекту) → *All configurations* + *x64*:
@@ -62,7 +65,7 @@
 
 ```bat
 cd /d C:\путь\к\папке\redheadsound
-cl /nologo /std:c++17 /utf-8 /EHsc /W4 /O2 /Fe:RedHeadSound.exe main.cpp Core.cpp Account.cpp Catalog.cpp Payment.cpp Top250.cpp
+cl /nologo /std:c++17 /utf-8 /EHsc /W4 /O2 /Fe:RedHeadSound.exe main.cpp Core.cpp Account.cpp Catalog.cpp Payment.cpp Top250.cpp Admin.cpp
 RedHeadSound.exe
 ```
 
@@ -90,6 +93,7 @@ RedHeadSound.exe
 | `Catalog.cpp` + `CatalogCatch.inc` | Модуль 2 «Каталог»: фильтр `[фильм]/[сериал]`, поиск, карточка, просмотр с перемоткой + **catch №2** |
 | `Payment.cpp` + `PaymentCatch.inc` | Модуль 3 «Оплата подписки» + **catch №3** |
 | `Top250.cpp` | Модуль 4 «Топ-250» — срез из 4 фильмов |
+| `Admin.cpp` | Модуль 5 «Панель администратора»: вход по логину/паролю, добавление, изменение и удаление фильмов (каталог пишется в `catalog.tsv`) |
 | `RedHeadSound.sln`, `.vcxproj`, `.vcxproj.filters` | Готовый проект Visual Studio 2022 |
 | `README.md` | Этот файл |
 
@@ -115,6 +119,10 @@ RedHeadSound.exe
 
 Номера строк — для текущей версии файлов (могут сдвинуться на 1—2 строки, если править код;
 ориентируйтесь на имена функций).
+
+Блоков `try/catch` в проекте ровно три, как требует задание. В панели администратора
+исключения намеренно не используются: `Storage::addMovie` / `updateMovie` / `deleteMovie`
+возвращают `bool` и текст ошибки, поэтому четвёртой связки не появилось.
 
 Как это выглядит (сокращённо; полностью — в файлах):
 
@@ -150,17 +158,23 @@ main.cpp ──> runAccountModule()  (Account.cpp)
         ──> runCatalogModule()   (Catalog.cpp)  ──> openMovieScreen()
         ──> runPaymentModule()   (Payment.cpp)
         ──> runTop250Module()    (Top250.cpp)   ──> openMovieScreen()
+        ──> runAdminModule()     (Admin.cpp)    ──> Storage::addMovie / updateMovie / deleteMovie
                               ↘
                             Storage (Core.cpp) — единственный владелец данных
 ```
 
-* **Модули.** Четыре модуля + ядро. Отдельных заголовков на модули нет: публичные объявления
+* **Модули.** Пять модулей + ядро. Отдельных заголовков на модули нет: публичные объявления
   собраны в `Core.h`, реализации — в `.cpp`. Подпапок нет.
 * **Storage.** Синглтон `Storage::instance()` (локальная статическая переменная — потокобезопасная
   инициализация). Все поля под `std::mutex dataMutex`, публичные методы берут `std::lock_guard`,
   внутренние `*Locked()` вызываются только под уже взятым мьютексом.
   Мьютекс нужен потому, что сохранение вызывается и из обработчика сигналов — а он работает
   в отдельном потоке.
+* **Панель администратора.** Вход по логину `admin` / паролю `admin123` (пункт `5` главного меню).
+  Пока администратор ничего не менял, работает встроенный демо-каталог из `Core.cpp`
+  (`buildDemoCatalog()`). После первого изменения весь каталог сохраняется в `catalog.tsv`,
+  и при следующем запуске читается уже оттуда. Удалить последний фильм нельзя — чтобы файл
+  каталога не оказался пустым. При удалении фильма его прогресс просмотра тоже вычищается.
 * **Сохранение прогресса.** Каждое действие пишет `userdata.tsv` атомарно:
   сначала `userdata.tsv.tmp`, затем `std::filesystem::rename` (с запасным вариантом
   «удалить старый → переименовать»). При закрытии окна крестиком / `Ctrl+C` / `Ctrl+Break` /
@@ -197,9 +211,10 @@ main.cpp ──> runAccountModule()  (Account.cpp)
 
 ---
 
-## 6. Формат `userdata.tsv`
+## 6. Файлы данных: `userdata.tsv` и `catalog.tsv`
 
-Лежит рядом с `.exe` (в VS — в `bin\x64\Release\`). Разделитель — табуляция.
+Оба лежат рядом с `.exe` (в VS — в `bin\x64\Release\`). Разделитель — табуляция,
+запись атомарная (`.tmp` → переименование).
 
 ```
 # RedHeadSound userdata, format version 1
@@ -209,6 +224,16 @@ PROGRESS	movieId=1	lastPositionSec=2520	updatedAt=2026-12-27 14:15:14
 
 `plan`: `None` / `Month` / `Quarter` / `Year`; `validUntil` — дата окончания подписки включительно.
 Битые строки при чтении пропускаются, отсутствие файла = чистый первый запуск.
+
+`catalog.tsv` появляется только после первого изменения каталога в панели администратора:
+
+```
+# RedHeadSound catalog, format version 1
+MOVIE	id=1	title=Побег из Шоушенка	isSeries=0	releaseYear=1994	genre=драма	durationSec=8520	episodeCount=0	rating=9.3	topRank=1	description=...	trailerUrl=https://...	streamUrl=https://...
+MOVIE	id=15	title=Рыжий рассвет	isSeries=1	releaseYear=2025	genre=фэнтези	durationSec=3000	episodeCount=10	rating=9.1	topRank=0	description=...	trailerUrl=https://...	streamUrl=https://...
+```
+
+Удалите `catalog.tsv` — каталог вернётся к встроенному демо-набору из 14 позиций.
 
 ---
 
@@ -250,6 +275,8 @@ PROGRESS	movieId=1	lastPositionSec=2520	updatedAt=2026-12-27 14:15:14
       1 месяц (399 руб.) · 3 месяца (999 руб.) · 12 месяцев (2999 руб.)
       4 отменить подписку · 9 тест ошибки · 0 назад
 4 — Топ-250 (срез 1—4 места) → карточка выбранного фильма
+5 — Панель администратора (логин admin / пароль admin123)
+      1 добавить фильм/сериал · 2 изменить · 3 удалить · 4 показать каталог · 0 выход
 ```
 
 Во время «просмотра»: `1` продолжить, `2` +5 минут, `3` −5 минут, `4` ввести минуту вручную,

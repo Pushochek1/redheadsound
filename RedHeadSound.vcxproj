@@ -98,6 +98,7 @@
     <ClCompile Include="Catalog.cpp" />
     <ClCompile Include="Payment.cpp" />
     <ClCompile Include="Top250.cpp" />
+    <ClCompile Include="Admin.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Core.h" />

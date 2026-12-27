@@ -460,6 +460,9 @@ void runCatalogModule() {
         std::cout << "   3 — Только сериалы (" << seriesCount << ")" << std::endl;
         std::cout << "   4 — Поиск по названию или жанру" << std::endl;
         std::cout << "   " << kMenuBack << " — Назад в главное меню" << std::endl;
+        std::cout << "  " << RHS_COLOR_GRAY
+                  << "Добавление, изменение и удаление фильмов — пункт 5 главного меню "
+                  << "(панель администратора)." << RHS_COLOR_RESET << std::endl;
         std::cout << "\n  Ваш выбор: ";
 
         const int menuChoice = readInt(kMenuBack, 4, kInvalidChoice);

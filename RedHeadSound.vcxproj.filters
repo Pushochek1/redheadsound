@@ -30,6 +30,9 @@
     <ClCompile Include="Top250.cpp">
       <Filter>Modules</Filter>
     </ClCompile>
+    <ClCompile Include="Admin.cpp">
+      <Filter>Modules</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Core.h">

@@ -106,23 +106,6 @@ std::string sanitizeFieldValue(const std::string& rawValue) {
     return safeValue;
 }
 
-// Разбор целого числа БЕЗ исключений (std::stoi бросает — нам это не нужно).
-int parseIntegerSafe(const std::string& text, int fallbackValue) {
-    if (text.empty()) {
-        return fallbackValue;
-    }
-    errno = 0;
-    char* endPointer = nullptr;
-    const long parsedValue = std::strtol(text.c_str(), &endPointer, 10);
-    if (endPointer == text.c_str() || endPointer == nullptr || *endPointer != '\0' || errno == ERANGE) {
-        return fallbackValue;
-    }
-    if (parsedValue < INT_MIN || parsedValue > INT_MAX) {
-        return fallbackValue;
-    }
-    return static_cast<int>(parsedValue);
-}
-
 // ---------------------------------------------------------------------------
 //  Кроссплатформенная обёртка над localtime.
 //  В MSVC нет POSIX-функции localtime_r (была бы ошибка C3861),
@@ -155,9 +138,9 @@ bool dateTextToTime(const std::string& dateText, std::time_t& resultTime) {
     if (dateText.size() != 10 || dateText[4] != '-' || dateText[7] != '-') {
         return false;
     }
-    const int yearValue = parseIntegerSafe(dateText.substr(0, 4), -1);
-    const int monthValue = parseIntegerSafe(dateText.substr(5, 2), -1);
-    const int dayValue = parseIntegerSafe(dateText.substr(8, 2), -1);
+    const int yearValue = parseIntegerText(dateText.substr(0, 4), -1);
+    const int monthValue = parseIntegerText(dateText.substr(5, 2), -1);
+    const int dayValue = parseIntegerText(dateText.substr(8, 2), -1);
     if (yearValue < kMinimumReasonableYear || monthValue < 1 || monthValue > 12 || dayValue < 1 || dayValue > 31) {
         return false;
     }
@@ -266,21 +249,57 @@ bool writeTextFileAtomically(const std::string& targetFilePath, const std::strin
     return true;
 }
 
-// Название потока для демонстрации: /movies/7/master.m3u8 /series/12/master.m3u8
-std::string buildStreamUrl(bool isSeries, int movieId) {
-    std::ostringstream url;
-    url << "https://stream.redheadsound.example/" << (isSeries ? "series/" : "movies/")
-        << movieId << "/master.m3u8";
-    return url.str();
+} // anonymous namespace
+
+// ===========================================================================
+//  Общие помощники ядра (публичные: нужны каталогу и панели администратора)
+// ===========================================================================
+
+// Разбор целого числа БЕЗ исключений (std::stoi бросает — нам это не нужно).
+int parseIntegerText(const std::string& text, int fallbackValue) {
+    if (text.empty()) {
+        return fallbackValue;
+    }
+    errno = 0;
+    char* endPointer = nullptr;
+    const long parsedValue = std::strtol(text.c_str(), &endPointer, 10);
+    if (endPointer == text.c_str() || endPointer == nullptr || *endPointer != '\0' || errno == ERANGE) {
+        return fallbackValue;
+    }
+    if (parsedValue < INT_MIN || parsedValue > INT_MAX) {
+        return fallbackValue;
+    }
+    return static_cast<int>(parsedValue);
 }
 
-std::string buildTrailerUrl(int movieId) {
+// Разбор дробного числа БЕЗ исключений (рейтинг в панели администратора).
+double parseDecimalText(const std::string& text, double fallbackValue) {
+    if (text.empty()) {
+        return fallbackValue;
+    }
+    errno = 0;
+    char* endPointer = nullptr;
+    const double parsedValue = std::strtod(text.c_str(), &endPointer);
+    if (endPointer == text.c_str() || endPointer == nullptr || *endPointer != '\0' || errno == ERANGE) {
+        return fallbackValue;
+    }
+    return parsedValue;
+}
+
+// Ссылка на трейлер фильма с указанным идентификатором.
+std::string makeTrailerUrl(int movieId) {
     std::ostringstream url;
     url << "https://www.youtube.com/watch?v=rhs-trailer-" << std::setw(3) << std::setfill('0') << movieId;
     return url.str();
 }
 
-} // anonymous namespace
+// Ссылка на поток: /movies/7/master.m3u8 или /series/12/master.m3u8
+std::string makeStreamUrl(bool isSeries, int movieId) {
+    std::ostringstream url;
+    url << "https://stream.redheadsound.example/" << (isSeries ? "series/" : "movies/")
+        << movieId << "/master.m3u8";
+    return url.str();
+}
 
 // ===========================================================================
 //  Подписка: текст, длительность, цена
@@ -366,8 +385,8 @@ void Storage::buildDemoCatalog() {
         9.3,                                        // rating
         1,                                          // topRank
         "Банкир Энди Дюфрейн приговорён к двум пожизненным срокам за убийство, которого не совершал. Двадцать лет он методично готовит побег и не теряет надежды.",
-        buildTrailerUrl(1),                         // trailerUrl
-        buildStreamUrl(false, 1)                    // streamUrl
+        makeTrailerUrl(1),                         // trailerUrl
+        makeStreamUrl(false, 1)                    // streamUrl
     });
     movieCatalog.push_back(Movie{
         2,
@@ -380,8 +399,8 @@ void Storage::buildDemoCatalog() {
         9.2,
         2,
         "Патриарх мафиозной семьи Вито Корлеоне передаёт дела младшему сыну Майклу. История о власти, верности и цене семьи.",
-        buildTrailerUrl(2),
-        buildStreamUrl(false, 2)
+        makeTrailerUrl(2),
+        makeStreamUrl(false, 2)
     });
     movieCatalog.push_back(Movie{
         3,
@@ -394,8 +413,8 @@ void Storage::buildDemoCatalog() {
         9.0,
         3,
         "Бэтмен вступает в схватку с Джокером — анархистом, который хочет доказать Готэму, что любой человек ломается.",
-        buildTrailerUrl(3),
-        buildStreamUrl(false, 3)
+        makeTrailerUrl(3),
+        makeStreamUrl(false, 3)
     });
     movieCatalog.push_back(Movie{
         4,
@@ -408,8 +427,8 @@ void Storage::buildDemoCatalog() {
         8.9,
         4,
         "Несколько криминальных историй переплетаются в Лос-Анджелесе: киллеры, боксёр, гангстер и его жена.",
-        buildTrailerUrl(4),
-        buildStreamUrl(false, 4)
+        makeTrailerUrl(4),
+        makeStreamUrl(false, 4)
     });
     movieCatalog.push_back(Movie{
         5,
@@ -422,8 +441,8 @@ void Storage::buildDemoCatalog() {
         7.6,
         0,
         "Советский милиционер Иван Данко приезжает в Чикаго за грузинским наркобароном и получает в напарники болтливого американского детектива.",
-        buildTrailerUrl(5),
-        buildStreamUrl(false, 5)
+        makeTrailerUrl(5),
+        makeStreamUrl(false, 5)
     });
     movieCatalog.push_back(Movie{
         6,
@@ -436,8 +455,8 @@ void Storage::buildDemoCatalog() {
         6.8,
         0,
         "Рыжеволосая воительница мстит за гибель семьи и сражается с жестокой королевой-колдуньей.",
-        buildTrailerUrl(6),
-        buildStreamUrl(false, 6)
+        makeTrailerUrl(6),
+        makeStreamUrl(false, 6)
     });
     movieCatalog.push_back(Movie{
         7,
@@ -450,8 +469,8 @@ void Storage::buildDemoCatalog() {
         7.9,
         0,
         "Таксист Корбен Даллас и рыжеволосая Лилу спасают Землю от абсолютного зла. Фантастика Люка Бессона.",
-        buildTrailerUrl(7),
-        buildStreamUrl(false, 7)
+        makeTrailerUrl(7),
+        makeStreamUrl(false, 7)
     });
     movieCatalog.push_back(Movie{
         8,
@@ -464,8 +483,8 @@ void Storage::buildDemoCatalog() {
         8.1,
         0,
         "Принцесса Мерида с огненно-рыжими кудрями нарушает вековую традицию и навлекает на клан проклятие.",
-        buildTrailerUrl(8),
-        buildStreamUrl(false, 8)
+        makeTrailerUrl(8),
+        makeStreamUrl(false, 8)
     });
     movieCatalog.push_back(Movie{
         9,
@@ -478,8 +497,8 @@ void Storage::buildDemoCatalog() {
         6.6,
         0,
         "Анна становится моделью и одновременно агентом разведки. История о двойной игре, где каждая уступка имеет цену.",
-        buildTrailerUrl(9),
-        buildStreamUrl(false, 9)
+        makeTrailerUrl(9),
+        makeStreamUrl(false, 9)
     });
     movieCatalog.push_back(Movie{
         10,
@@ -492,8 +511,8 @@ void Storage::buildDemoCatalog() {
         9.2,
         0,
         "Девять благородных семейств борются за Железный трон Вестероса, пока за Стеной собирается древнее зло.",
-        buildTrailerUrl(10),
-        buildStreamUrl(true, 10)
+        makeTrailerUrl(10),
+        makeStreamUrl(true, 10)
     });
     movieCatalog.push_back(Movie{
         11,
@@ -506,8 +525,8 @@ void Storage::buildDemoCatalog() {
         8.6,
         0,
         "Агент ФБР Дана Скалли с рыжими волосами и её напарник Фокс Малдер расследуют паранормальные дела.",
-        buildTrailerUrl(11),
-        buildStreamUrl(true, 11)
+        makeTrailerUrl(11),
+        makeStreamUrl(true, 11)
     });
     movieCatalog.push_back(Movie{
         12,
@@ -520,8 +539,8 @@ void Storage::buildDemoCatalog() {
         7.9,
         0,
         "Геральт из Ривии, ведьмак-мутант, охотится на чудовищ в мире, где люди часто страшнее монстров.",
-        buildTrailerUrl(12),
-        buildStreamUrl(true, 12)
+        makeTrailerUrl(12),
+        makeStreamUrl(true, 12)
     });
     movieCatalog.push_back(Movie{
         13,
@@ -534,8 +553,8 @@ void Storage::buildDemoCatalog() {
         9.1,
         0,
         "Современная версия Холмса: гениальный детектив и врач Ватсон раскрывают преступления Лондона.",
-        buildTrailerUrl(13),
-        buildStreamUrl(true, 13)
+        makeTrailerUrl(13),
+        makeStreamUrl(true, 13)
     });
     movieCatalog.push_back(Movie{
         14,
@@ -548,13 +567,17 @@ void Storage::buildDemoCatalog() {
         7.9,
         0,
         "Юный волшебник Мерлин скрывает магию при дворе короля Артура и защищает наследника трона от врагов.",
-        buildTrailerUrl(14),
-        buildStreamUrl(true, 14)
+        makeTrailerUrl(14),
+        makeStreamUrl(true, 14)
     });
 }
 
 void Storage::loadFromDisk() {
     std::lock_guard<std::mutex> guard(dataMutex);
+
+    // Сначала каталог: если администратор менял его, он лежит в catalog.tsv.
+    // Прогресс просмотра проверяется уже по актуальному каталогу.
+    loadCatalogFromDiskLocked();
 
     std::ifstream inputFile(kUserDataFileName, std::ios::binary);
     if (!inputFile.is_open()) {
@@ -587,8 +610,8 @@ void Storage::loadFromDisk() {
             currentUser = loadedUser;
         } else if (fields[0] == "PROGRESS") {
             WatchProgress loadedProgress;
-            loadedProgress.movieId = parseIntegerSafe(findFieldValue(fields, "movieId"), 0);
-            loadedProgress.lastPositionSec = parseIntegerSafe(findFieldValue(fields, "lastPositionSec"), 0);
+            loadedProgress.movieId = parseIntegerText(findFieldValue(fields, "movieId"), 0);
+            loadedProgress.lastPositionSec = parseIntegerText(findFieldValue(fields, "lastPositionSec"), 0);
             loadedProgress.updatedAt = findFieldValue(fields, "updatedAt");
             if (loadedProgress.movieId <= 0 || loadedProgress.lastPositionSec < 0) {
                 continue;
@@ -798,6 +821,186 @@ void Storage::writeUserDataFileNoThrowLocked() const noexcept {
     // Результат намеренно игнорируется: этот вариант вызывается из обработчика
     // консольных сигналов и при выходе, где исключения недопустимы.
     (void)writeTextFileAtomically(kUserDataFileName, serializeUserDataLocked(), errorMessage);
+}
+
+// ===========================================================================
+//  Каталог и панель администратора (файл catalog.tsv)
+//
+//  Логика простая и предсказуемая:
+//    * пока администратор ничего не менял, работает встроенный демо-каталог;
+//    * после первого изменения весь каталог сохраняется в catalog.tsv;
+//    * при следующем запуске каталог читается из catalog.tsv.
+//  Исключения здесь не используются (методы возвращают bool + текст ошибки),
+//  чтобы число блоков try/catch в проекте осталось ровно три.
+// ===========================================================================
+void Storage::loadCatalogFromDiskLocked() {
+    std::ifstream inputFile(kCatalogFileName, std::ios::binary);
+    if (!inputFile.is_open()) {
+        return;   // файла нет — остаётся встроенный демо-каталог
+    }
+
+    std::vector<Movie> loadedMovies;
+    std::string lineText;
+    while (std::getline(inputFile, lineText)) {
+        if (!lineText.empty() && lineText.back() == '\r') {
+            lineText.pop_back();
+        }
+        if (lineText.empty() || lineText.front() == '#') {
+            continue;
+        }
+        const std::vector<std::string> fields = splitByCharacter(lineText, kFieldSeparator);
+        if (fields.empty() || fields[0] != "MOVIE") {
+            continue;   // битая строка — пропускаем
+        }
+
+        Movie loadedMovie;
+        loadedMovie.id = parseIntegerText(findFieldValue(fields, "id"), 0);
+        loadedMovie.title = findFieldValue(fields, "title");
+        loadedMovie.isSeries = parseIntegerText(findFieldValue(fields, "isSeries"), 0) != 0;
+        loadedMovie.releaseYear = parseIntegerText(findFieldValue(fields, "releaseYear"), 0);
+        loadedMovie.genre = findFieldValue(fields, "genre");
+        loadedMovie.durationSec = parseIntegerText(findFieldValue(fields, "durationSec"), 0);
+        loadedMovie.episodeCount = parseIntegerText(findFieldValue(fields, "episodeCount"), 0);
+        loadedMovie.rating = parseDecimalText(findFieldValue(fields, "rating"), 0.0);
+        loadedMovie.topRank = parseIntegerText(findFieldValue(fields, "topRank"), 0);
+        loadedMovie.description = findFieldValue(fields, "description");
+        loadedMovie.trailerUrl = findFieldValue(fields, "trailerUrl");
+        loadedMovie.streamUrl = findFieldValue(fields, "streamUrl");
+
+        if (loadedMovie.id <= 0 || loadedMovie.title.empty() || loadedMovie.durationSec <= 0) {
+            continue;   // без названия и длительности запись бесполезна
+        }
+        if (loadedMovie.trailerUrl.empty()) {
+            loadedMovie.trailerUrl = makeTrailerUrl(loadedMovie.id);
+        }
+        if (loadedMovie.streamUrl.empty()) {
+            loadedMovie.streamUrl = makeStreamUrl(loadedMovie.isSeries, loadedMovie.id);
+        }
+        loadedMovies.push_back(loadedMovie);
+    }
+
+    if (!loadedMovies.empty()) {
+        movieCatalog = loadedMovies;
+    }
+}
+
+std::string Storage::serializeCatalogLocked() const {
+    std::ostringstream payload;
+    payload << "# " << kApplicationName << " catalog, format version " << kUserDataFormatVersion << "\n";
+    for (const Movie& movie : movieCatalog) {
+        payload << "MOVIE"
+                << kFieldSeparator << "id=" << movie.id
+                << kFieldSeparator << "title=" << sanitizeFieldValue(movie.title)
+                << kFieldSeparator << "isSeries=" << (movie.isSeries ? 1 : 0)
+                << kFieldSeparator << "releaseYear=" << movie.releaseYear
+                << kFieldSeparator << "genre=" << sanitizeFieldValue(movie.genre)
+                << kFieldSeparator << "durationSec=" << movie.durationSec
+                << kFieldSeparator << "episodeCount=" << movie.episodeCount
+                << kFieldSeparator << "rating=" << std::fixed << std::setprecision(1) << movie.rating
+                << kFieldSeparator << "topRank=" << movie.topRank
+                << kFieldSeparator << "description=" << sanitizeFieldValue(movie.description)
+                << kFieldSeparator << "trailerUrl=" << sanitizeFieldValue(movie.trailerUrl)
+                << kFieldSeparator << "streamUrl=" << sanitizeFieldValue(movie.streamUrl)
+                << "\n";
+    }
+    return payload.str();
+}
+
+bool Storage::saveCatalogLocked(std::string& errorMessage) const {
+    return writeTextFileAtomically(kCatalogFileName, serializeCatalogLocked(), errorMessage);
+}
+
+int Storage::makeNextMovieIdLocked() const {
+    int maximumId = 0;
+    for (const Movie& movie : movieCatalog) {
+        maximumId = std::max(maximumId, movie.id);
+    }
+    return maximumId + 1;
+}
+
+int Storage::makeNextMovieId() const {
+    std::lock_guard<std::mutex> guard(dataMutex);
+    return makeNextMovieIdLocked();
+}
+
+bool Storage::addMovie(const Movie& movie, std::string& errorMessage) {
+    std::lock_guard<std::mutex> guard(dataMutex);
+
+    Movie movieToStore = movie;
+    if (movieToStore.id <= 0) {
+        movieToStore.id = makeNextMovieIdLocked();
+    }
+    if (findMovieLocked(movieToStore.id) != nullptr) {
+        errorMessage = "в каталоге уже есть фильм с id = " + std::to_string(movieToStore.id);
+        return false;
+    }
+    if (movieToStore.trailerUrl.empty()) {
+        movieToStore.trailerUrl = makeTrailerUrl(movieToStore.id);
+    }
+    if (movieToStore.streamUrl.empty()) {
+        movieToStore.streamUrl = makeStreamUrl(movieToStore.isSeries, movieToStore.id);
+    }
+
+    movieCatalog.push_back(movieToStore);
+    if (!saveCatalogLocked(errorMessage)) {
+        movieCatalog.pop_back();   // откат: память и файл не должны разъезжаться
+        return false;
+    }
+    return true;
+}
+
+bool Storage::updateMovie(const Movie& movie, std::string& errorMessage) {
+    std::lock_guard<std::mutex> guard(dataMutex);
+
+    const auto foundIterator = std::find_if(movieCatalog.begin(), movieCatalog.end(),
+        [&movie](const Movie& catalogMovie) {
+            return catalogMovie.id == movie.id;
+        });
+    if (foundIterator == movieCatalog.end()) {
+        errorMessage = "в каталоге нет фильма с id = " + std::to_string(movie.id);
+        return false;
+    }
+
+    const Movie previousMovie = *foundIterator;
+    *foundIterator = movie;
+    if (!saveCatalogLocked(errorMessage)) {
+        *foundIterator = previousMovie;
+        return false;
+    }
+    return true;
+}
+
+bool Storage::deleteMovie(int movieId, std::string& errorMessage) {
+    std::lock_guard<std::mutex> guard(dataMutex);
+
+    if (movieCatalog.size() <= 1) {
+        errorMessage = "нельзя удалить последний фильм каталога";
+        return false;
+    }
+    const auto foundIterator = std::find_if(movieCatalog.begin(), movieCatalog.end(),
+        [movieId](const Movie& catalogMovie) {
+            return catalogMovie.id == movieId;
+        });
+    if (foundIterator == movieCatalog.end()) {
+        errorMessage = "в каталоге нет фильма с id = " + std::to_string(movieId);
+        return false;
+    }
+
+    const std::size_t removedIndex = static_cast<std::size_t>(foundIterator - movieCatalog.begin());
+    const Movie removedMovie = *foundIterator;
+    movieCatalog.erase(foundIterator);
+    if (!saveCatalogLocked(errorMessage)) {
+        movieCatalog.insert(movieCatalog.begin() + static_cast<std::ptrdiff_t>(removedIndex), removedMovie);
+        return false;
+    }
+
+    // Прогресс удалённого фильма больше не нужен: чистим и память, и userdata.tsv.
+    watchProgressList.erase(std::remove_if(watchProgressList.begin(), watchProgressList.end(),
+        [movieId](const WatchProgress& progress) {
+            return progress.movieId == movieId;
+        }), watchProgressList.end());
+    writeUserDataFileNoThrowLocked();
+    return true;
 }
 
 // ===========================================================================

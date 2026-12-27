@@ -7,7 +7,7 @@
 //    2) ставим обработчик консольных сигналов (CTRL_CLOSE_EVENT, CTRL_C_EVENT),
 //       чтобы прогресс просмотра сохранялся даже при закрытии окна крестиком;
 //    3) читаем userdata.tsv;
-//    4) крутим главное меню;
+//    4) крутим главное меню (в нём же вход в панель администратора);
 //    5) при штатном выходе сохраняем данные ещё раз (без std::atexit — он бы
 //       сработал уже после разрушения синглтона Storage, это UB).
 // ===========================================================================
@@ -34,6 +34,7 @@ constexpr int kMenuItemAccount = 1;
 constexpr int kMenuItemCatalog = 2;
 constexpr int kMenuItemPayment = 3;
 constexpr int kMenuItemTop250 = 4;
+constexpr int kMenuItemAdmin = 5;   // панель администратора (UseCase «Админ»)
 constexpr int kMenuItemExit = 0;
 constexpr int kInvalidChoice = -1;
 
@@ -68,6 +69,7 @@ void printMainMenu() {
     std::cout << "   " << kMenuItemCatalog << " — Каталог фильмов и сериалов" << std::endl;
     std::cout << "   " << kMenuItemPayment << " — Оплата подписки" << std::endl;
     std::cout << "   " << kMenuItemTop250 << " — Подборка «Топ-250»" << std::endl;
+    std::cout << "   " << kMenuItemAdmin << " — Панель администратора (добавление/изменение/удаление фильмов)" << std::endl;
     std::cout << "   " << kMenuItemExit << " — Сохранить и выйти" << std::endl;
     std::cout << "\n  Ваш выбор: ";
 }
@@ -76,7 +78,7 @@ void runMainMenu() {
     while (true) {
         printMainMenu();
 
-        const int menuChoice = readInt(kMenuItemExit, kMenuItemTop250, kInvalidChoice);
+        const int menuChoice = readInt(kMenuItemExit, kMenuItemAdmin, kInvalidChoice);
         if (isInputClosed()) {
             return;   // ввод закончился (Ctrl+Z или конец файла) — корректно выходим
         }
@@ -93,6 +95,9 @@ void runMainMenu() {
                 break;
             case kMenuItemTop250:
                 runTop250Module();
+                break;
+            case kMenuItemAdmin:
+                runAdminModule();
                 break;
             case kMenuItemExit:
                 return;

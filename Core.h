@@ -53,6 +53,7 @@ constexpr const char* kApplicationName = "RedHeadSound";
 constexpr const char* kApplicationTagline = "онлайн-кинотеатр";
 constexpr const char* kUserDataFileName = "userdata.tsv";
 constexpr const char* kUserDataTemporarySuffix = ".tmp";
+constexpr const char* kCatalogFileName = "catalog.tsv";
 constexpr int kUserDataFormatVersion = 1;
 
 constexpr int kSecondsInMinute = 60;
@@ -154,6 +155,15 @@ public:
     void saveWatchProgress(const WatchProgress& progress);   // МОЖЕТ БРОСИТЬ исключение
     int getTotalWatchedSeconds() const;                      // суммарное время просмотра
 
+    // ---- Панель администратора: изменение каталога -----------------------------
+    // Внимание: эти методы НЕ бросают исключений (они возвращают false и текст
+    // ошибки), чтобы количество блоков try/catch в проекте осталось ровно три —
+    // как требует задание преподавателя.
+    bool addMovie(const Movie& movie, std::string& errorMessage);
+    bool updateMovie(const Movie& movie, std::string& errorMessage);
+    bool deleteMovie(int movieId, std::string& errorMessage);
+    int makeNextMovieId() const;                 // следующий свободный id каталога
+
     // ---- Запись на диск -------------------------------------------------------
     void flushToDisk();              // атомарная запись, МОЖЕТ БРОСИТЬ исключение
     void flushToDiskNoThrow() noexcept; // то же самое, но без исключений: для обработчика сигналов и выхода
@@ -162,6 +172,12 @@ private:
     Storage();
 
     void buildDemoCatalog();
+
+    // --- внутренние помощники каталога (вызываются под взятым мьютексом) ---
+    void loadCatalogFromDiskLocked();
+    bool saveCatalogLocked(std::string& errorMessage) const;
+    std::string serializeCatalogLocked() const;
+    int makeNextMovieIdLocked() const;
 
     // Вспомогательные методы, которые вызываются только под уже взятым мьютексом
     const Movie* findMovieLocked(int movieId) const;
@@ -194,6 +210,10 @@ std::string readLine(const std::string& prompt);
 bool isInputClosed();                  // входной поток закончился (Ctrl+Z / конец файла)
 void waitForEnter();                   // пауза "нажмите Enter"
 std::string trimText(const std::string& text);
+int parseIntegerText(const std::string& text, int fallbackValue);   // разбор без исключений
+double parseDecimalText(const std::string& text, double fallbackValue);
+std::string makeTrailerUrl(int movieId);                            // ссылка на трейлер по id
+std::string makeStreamUrl(bool isSeries, int movieId);              // ссылка на поток по id
 std::string toLowerCase(const std::string& text); // корректно понижает регистр и для кириллицы
 
 bool consoleKeyPressed();              // нажата ли клавиша (без блокировки)
@@ -218,6 +238,7 @@ void runAccountModule();   // Account.cpp — личный кабинет
 void runCatalogModule();   // Catalog.cpp — каталог
 void runPaymentModule();   // Payment.cpp — оплата подписки
 void runTop250Module();    // Top250.cpp  — подборка «Топ-250»
+void runAdminModule();     // Admin.cpp   — панель администратора (каталог)
 
 // Общая функция модулей каталога и «Топ-250»: экран фильма с просмотром.
 // Реализована в Catalog.cpp, поэтому пункт «9 — тест ошибки» доступен
