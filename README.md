@@ -14,8 +14,12 @@
 Готово — приложение запущено. **Собирать ничего не нужно**: `.exe` уже лежит в папке
 (Windows 10/11, x64, консольное приложение, никаких внешних DLL подкладывать не надо).
 
-Рядом с `.exe` при первом сохранении появится `userdata.tsv` — там профиль, подписка и
-позиции просмотра.
+Рядом с `.exe` при первом сохранении появится `userdata.tsv` — там **аккаунты** (логин,
+хеш пароля, подписка) и позиции просмотра каждого аккаунта.
+
+Первый запуск: пункт **`1`** главного меню → вкладка **«РЕГИСТРАЦИЯ»** (`2`): логин, имя,
+пароль дважды (на экране звёздочки `*`). Дальше вход — вкладка **«ВХОД»** (`1`):
+логин + пароль. Без входа приложение работает в гостевом режиме.
 
 Проверить функции администратора: пункт **`5`** главного меню, логин **`admin`**, пароль
 **`admin123`** — добавление, изменение и удаление фильмов (каталог пишется в `catalog.tsv`).
@@ -89,7 +93,7 @@ RedHeadSound.exe
 | `main.cpp` | Точка входа: ANSI/UTF-8, обработчик `SetConsoleCtrlHandler`, главное меню, сохранение при выходе |
 | `Core.h` | Единый заголовок: `Movie`, `User`, `WatchProgress`, `Storage`, макросы `RHS_COLOR_*`, объявления модулей |
 | `Core.cpp` | Ядро: `Storage` (синглтон + `std::mutex`), атомарная запись файла, **throw**, консоль, даты, безопасный ввод |
-| `Account.cpp` + `AccountCatch.inc` | Модуль 1 «Личный кабинет» + **catch №1** |
+| `Account.cpp` + `AccountCatch.inc` | Модуль 1 «Личный кабинет»: две вкладки — **«ВХОД»** (логин + пароль) и **«РЕГИСТРАЦИЯ»** (логин, имя, пароль дважды), затем кабинет; пароль вводится звёздочками + **catch №1** |
 | `Catalog.cpp` + `CatalogCatch.inc` | Модуль 2 «Каталог»: фильтр `[фильм]/[сериал]`, поиск, карточка, просмотр с перемоткой + **catch №2** |
 | `Payment.cpp` + `PaymentCatch.inc` | Модуль 3 «Оплата подписки» + **catch №3** |
 | `Top250.cpp` | Модуль 4 «Топ-250» — срез из 4 фильмов |
@@ -113,15 +117,16 @@ RedHeadSound.exe
 
 | Связка | `try` | `throw` | `catch` |
 |---|---|---|---|
-| **1** | `Account.cpp:63` (функция `saveUserProfileSafely`) | `Core.cpp:618/621` — `Storage::saveUserProfile()`: `std::invalid_argument`; `Core.cpp:792` — `std::runtime_error` | `AccountCatch.inc:17` |
-| **2** | `Catalog.cpp:62` (функция `saveWatchProgressSafely`) | `Core.cpp:697` — `Storage::saveWatchProgress()`: `std::invalid_argument` (позиция < 0); `Core.cpp:702` — неизвестный `movieId` | `CatalogCatch.inc:19` |
-| **3** | `Payment.cpp:46` (функция `saveUserProfileSafely`) | `Core.cpp:618` — `Storage::saveUserProfile()` | `PaymentCatch.inc:17` |
+| **1** | `Account.cpp:79` (функция `saveUserProfileSafely`) | `Core.cpp:660/663` — `Storage::saveUserProfile()`: `std::invalid_argument`; `Core.cpp:964` — `std::runtime_error` (файл не записался) | `AccountCatch.inc:17` |
+| **2** | `Catalog.cpp:62` (функция `saveWatchProgressSafely`) | `Core.cpp:828` — `Storage::saveWatchProgress()`: `std::invalid_argument` (позиция < 0); `Core.cpp:833` — неизвестный `movieId` | `CatalogCatch.inc:19` |
+| **3** | `Payment.cpp:46` (функция `saveUserProfileSafely`) | `Core.cpp:660/663` — `Storage::saveUserProfile()` | `PaymentCatch.inc:17` |
 
 Номера строк — для текущей версии файлов (могут сдвинуться на 1—2 строки, если править код;
 ориентируйтесь на имена функций).
 
-Блоков `try/catch` в проекте ровно три, как требует задание. В панели администратора
-исключения намеренно не используются: `Storage::addMovie` / `updateMovie` / `deleteMovie`
+Блоков `try/catch` в проекте ровно три, как требует задание. Исключения намеренно не
+используются в панели администратора (`Storage::addMovie` / `updateMovie` / `deleteMovie`)
+и в работе с аккаунтами (`Storage::registerAccount` / `authenticateAccount`): все они
 возвращают `bool` и текст ошибки, поэтому четвёртой связки не появилось.
 
 Как это выглядит (сокращённо; полностью — в файлах):
@@ -142,8 +147,8 @@ bool saveWatchProgressSafely(const WatchProgress& progress) {
 | Связка | Путь в меню | Что увидите |
 |---|---|---|
 | **2** (главная по заданию) | `2` Каталог → `1` Все фильмы → `1` любой фильм → **`9` — Тест ошибки (записать позицию -1)** | `[!] Каталог: позиция просмотра не сохранена.` и `Причина (брошено в Core.cpp): позиция просмотра не может быть отрицательной: lastPositionSec = -1` |
-| **1** | `1` Личный кабинет → **`9` — Тест ошибки** | `[!] Личный кабинет: профиль не сохранён.` + причина из `Core.cpp` |
-| **3** | `3` Оплата подписки (нужен вход) → **`9` — Тест ошибки** | `[!] Оплата: профиль не сохранён, подписка не активирована.` + причина |
+| **1** | `1` Вход / Личный кабинет → вход или регистрация → **`9` — Тест ошибки** | `[!] Личный кабинет: профиль не сохранён.` + причина из `Core.cpp` |
+| **3** | `3` Оплата подписки → вход/регистрация → **`9` — Тест ошибки** | `[!] Оплата: профиль не сохранён, подписка не активирована.` + причина |
 
 После сообщения приложение **продолжает работу** — в этом и смысл обработки исключений.
 В коде каждая связка помечена комментариями `НАЧАЛО БЛОКА TRY №1/№2/№3`, а в каждом `.inc`
@@ -170,6 +175,12 @@ main.cpp ──> runAccountModule()  (Account.cpp)
   внутренние `*Locked()` вызываются только под уже взятым мьютексом.
   Мьютекс нужен потому, что сохранение вызывается и из обработчика сигналов — а он работает
   в отдельном потоке.
+* **Аккаунты.** `userdata.tsv` версии 2 хранит список аккаунтов (`ACCOUNT`), активный вход
+  (`SESSION`) и прогресс просмотра **каждого** аккаунта (`PROGRESS login=...`). Пароль
+  не хранится в открытом виде: `hashPassword(login, password)` считает FNV-1a по строке
+  `логин:пароль`. Без входа все действия идут от гостя (`guest`) — свой набор позиций.
+  Вход не сбрасывается после перезапуска: сессия восстанавливается из файла.
+  30-секундный вход по StateChart — это вкладки «Вход»/«Регистрация» в `Account.cpp`.
 * **Панель администратора.** Вход по логину `admin` / паролю `admin123` (пункт `5` главного меню).
   Пока администратор ничего не менял, работает встроенный демо-каталог из `Core.cpp`
   (`buildDemoCatalog()`). После первого изменения весь каталог сохраняется в `catalog.tsv`,
@@ -181,6 +192,11 @@ main.cpp ──> runAccountModule()  (Account.cpp)
   выключении ПК срабатывает `consoleControlHandler` (`main.cpp`) → `flushToDiskNoThrow()`.
   При штатном выходе сохранение вызывается явно в `main()`.
   **`std::atexit` не используется** намеренно: он выполнился бы после разрушения синглтона (UB).
+* **Интерфейс.** Единый набор примитивов в `Core.cpp`: `printBoxTop/Separator/Bottom/Line`,
+  `printBoxMenuItem`, `printAppHeader`, `printScreenTitle`, `printMovieCard`, `printMovieTable`,
+  `printProgressBar`, `printMessageSuccess/Error/Warning/Info`. Ширина экрана — 78 символов;
+  `displayWidth()` считает ширину в символах (UTF-8 и ANSI-последовательности учитываются
+  правильно), поэтому рамки не «разъезжаются» на кириллице и эмодзи-блоках полосы прогресса.
 * **Цвета.** `enableVirtualTerminal()` включает `ENABLE_VIRTUAL_TERMINAL_PROCESSING` и
   `SetConsoleOutputCP(CP_UTF8)`; тема — ANSI truecolor через макросы
   `RHS_COLOR_RED`, `RHS_COLOR_BRIGHT_RED`, `RHS_COLOR_DEEP_RED`, `RHS_COLOR_DARK_BG`,
@@ -217,18 +233,24 @@ main.cpp ──> runAccountModule()  (Account.cpp)
 запись атомарная (`.tmp` → переименование).
 
 ```
-# RedHeadSound userdata, format version 1
-USER	login=ivan_petrov	displayName=Иван Петров	plan=Month	validUntil=2027-01-26
-PROGRESS	movieId=1	lastPositionSec=2520	updatedAt=2026-12-27 14:15:14
+# RedHeadSound userdata, format version 2
+ACCOUNT	login=ivan_petrov	displayName=Иван Петров	passwordHash=6f1c0a1d9b7e45c3	plan=Month	validUntil=2027-01-26
+ACCOUNT	login=anya	displayName=Аня	passwordHash=1a2b3c4d5e6f7788	plan=None	validUntil=
+SESSION	login=ivan_petrov
+PROGRESS	login=ivan_petrov	movieId=1	lastPositionSec=2520	updatedAt=2026-12-27 14:15:14
+PROGRESS	login=guest	movieId=3	lastPositionSec=600	updatedAt=2026-12-27 10:02:44
 ```
 
-`plan`: `None` / `Month` / `Quarter` / `Year`; `validUntil` — дата окончания подписки включительно.
+`plan`: `None` / `Month` / `Quarter` / `Year`; `validUntil` — дата окончания подписки включительно;
+`passwordHash` — 16 hex-символов FNV-1a от строки `логин:пароль` (учебный хеш, не для продакшена).
 Битые строки при чтении пропускаются, отсутствие файла = чистый первый запуск.
+Файл версии 1 (`USER`/`PROGRESS` без логина) читается по-прежнему: профиль превращается
+в аккаунт без пароля, а пароль, введённый при первом входе, становится паролем аккаунта.
 
 `catalog.tsv` появляется только после первого изменения каталога в панели администратора:
 
 ```
-# RedHeadSound catalog, format version 1
+# RedHeadSound catalog, format version 2
 MOVIE	id=1	title=Побег из Шоушенка	isSeries=0	releaseYear=1994	genre=драма	durationSec=8520	episodeCount=0	rating=9.3	topRank=1	description=...	trailerUrl=https://...	streamUrl=https://...
 MOVIE	id=15	title=Рыжий рассвет	isSeries=1	releaseYear=2025	genre=фэнтези	durationSec=3000	episodeCount=10	rating=9.1	topRank=0	description=...	trailerUrl=https://...	streamUrl=https://...
 ```
@@ -264,9 +286,10 @@ MOVIE	id=15	title=Рыжий рассвет	isSeries=1	releaseYear=2025	genre=ф
 
 ```
 0 — Сохранить и выйти
-1 — Личный кабинет
-      1 войти/сменить пользователя · 2 изменить имя · 3 история просмотров
-      4 сохранить профиль · 9 тест ошибки · 0 назад
+1 — Вход / Личный кабинет
+      гостю: 1 вход · 2 регистрация · 0 назад (гостевой режим)
+      вошедшему: 3 изменить имя · 4 история просмотров · 5 сохранить профиль
+                 6 выйти из аккаунта · 9 тест ошибки · 0 назад
 2 — Каталог
       1 все · 2 только фильмы · 3 только сериалы · 4 поиск · 0 назад
       карточка: 1 смотреть · 2 трейлер · 3 перемотка · 4 сохранить позицию

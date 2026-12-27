@@ -63,15 +63,19 @@ BOOL WINAPI consoleControlHandler(DWORD controlType) {
 
 void printMainMenu() {
     printAppHeader();
-    printUserStatusLine(Storage::instance().getUserProfile());
-    std::cout << "\n  " << RHS_COLOR_WHITE << "Главное меню:" << RHS_COLOR_RESET << std::endl;
-    std::cout << "   " << kMenuItemAccount << " — Личный кабинет" << std::endl;
-    std::cout << "   " << kMenuItemCatalog << " — Каталог фильмов и сериалов" << std::endl;
-    std::cout << "   " << kMenuItemPayment << " — Оплата подписки" << std::endl;
-    std::cout << "   " << kMenuItemTop250 << " — Подборка «Топ-250»" << std::endl;
-    std::cout << "   " << kMenuItemAdmin << " — Панель администратора (добавление/изменение/удаление фильмов)" << std::endl;
-    std::cout << "   " << kMenuItemExit << " — Сохранить и выйти" << std::endl;
-    std::cout << "\n  Ваш выбор: ";
+
+    printBoxTop("Главное меню");
+    printBoxMenuItem(kMenuItemAccount, "Вход / Личный кабинет", "вход, регистрация, история");
+    printBoxMenuItem(kMenuItemCatalog, "Каталог фильмов и сериалов", "поиск, фильтры, просмотр");
+    printBoxMenuItem(kMenuItemPayment, "Оплата подписки", "тарифы и срок действия");
+    printBoxMenuItem(kMenuItemTop250, "Подборка «Топ-250»", "лучшее по рейтингу");
+    printBoxMenuItem(kMenuItemAdmin, "Панель администратора", "добавить / изменить / удалить");
+    printBoxMenuItem(kMenuItemExit, "Сохранить и выйти", "");
+    printBoxBottom();
+
+    printMessageInfo("Пункт 1 открывает вход и регистрацию; прогресс просмотра хранится за аккаунтом.");
+    std::cout << "\n  " << RHS_COLOR_RED << RHS_COLOR_BOLD << "Ваш выбор: "
+              << RHS_COLOR_RESET << std::flush;
 }
 
 void runMainMenu() {
@@ -132,7 +136,8 @@ int main() {
     // 5. Штатный выход: явное сохранение (никакого std::atexit).
     Storage::instance().flushToDiskNoThrow();
 
-    std::cout << "\n  " << RHS_COLOR_GRAY << "Данные сохранены в " << kUserDataFileName
-              << ". Спасибо, что выбрали " << kApplicationName << "!" << RHS_COLOR_RESET << std::endl;
+    std::cout << std::endl;
+    printMessageSuccess(std::string("Данные сохранены в ") + kUserDataFileName + ".");
+    printMessageInfo(std::string("Спасибо, что выбрали ") + kApplicationName + "!");
     return 0;
 }

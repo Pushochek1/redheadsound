@@ -7,15 +7,16 @@
 //    * цветовая тема ANSI truecolor (макросы RHS_COLOR_*);
 //    * модели данных: Movie, User, WatchProgress;
 //    * потокобезопасное хранилище Storage (единственный экземпляр — синглтон);
-//    * консольные утилиты: безопасный ввод, очистка экрана, работа с датами;
-//    * объявления точек входа четырёх модулей приложения.
+//    * «UI-кит» консоли: рамки, таблицы, полосы прогресса, ввод;
+//    * объявления точек входа пяти модулей приложения.
 //
 //  Отдельные .h на каждый модуль не создаются намеренно: публичные
 //  объявления всех модулей собраны здесь, реализации лежат в .cpp файлах:
-//    Account.cpp — личный кабинет;
+//    Account.cpp — личный кабинет (вход и регистрация);
 //    Catalog.cpp — каталог и просмотр фильмов/сериалов;
 //    Payment.cpp — оплата подписки;
-//    Top250.cpp  — подборка «Топ-250».
+//    Top250.cpp  — подборка «Топ-250»;
+//    Admin.cpp   — панель администратора.
 // ===========================================================================
 
 #include <cstddef>
@@ -54,15 +55,21 @@ constexpr const char* kApplicationTagline = "онлайн-кинотеатр";
 constexpr const char* kUserDataFileName = "userdata.tsv";
 constexpr const char* kUserDataTemporarySuffix = ".tmp";
 constexpr const char* kCatalogFileName = "catalog.tsv";
-constexpr int kUserDataFormatVersion = 1;
+constexpr int kUserDataFormatVersion = 2;
+
+constexpr const char* kGuestAccountLogin = "guest";   // логин гостя (без входа)
+constexpr std::size_t kMinimumPasswordLength = 6;
 
 constexpr int kSecondsInMinute = 60;
 constexpr int kSecondsInHour = 3600;
 constexpr int kSecondsInDay = 86400;
 
-constexpr int kProgressBarWidth = 40;      // ширина полосы прогресса в символах
-constexpr int kMenuWidth = 74;             // ширина разделителей меню в символах
-constexpr int kDescriptionWrapWidth = 132; // перенос описания (в байтах UTF-8: буква = 2 байта)
+constexpr int kScreenWidth = 78;           // ширина «экрана» в символах
+constexpr int kMenuCaptionWidth = 34;      // ширина колонки названий в меню
+constexpr int kProgressBarWidth = 28;      // ширина полосы прогресса в символах
+constexpr int kTableTitleWidth = 34;       // ширина колонки названия в таблице
+constexpr int kTableKindWidth = 10;        // ширина колонки «фильм/сериал»
+constexpr int kDescriptionWrapWidth = 132;// перенос описания (в байтах UTF-8: буква = 2 байта)
 constexpr int kTop250SliceSize = 4;        // размер среза подборки «Топ-250»
 
 // ---------------------------------------------------------------------------
@@ -102,12 +109,14 @@ struct Movie {
 struct User {
     std::string login;                      // логин (только латиница, цифры, _ - .)
     std::string displayName;                // отображаемое имя (можно по-русски)
+    std::string passwordHash;               // учебный хеш пароля (см. hashPassword)
     SubscriptionPlan plan = SubscriptionPlan::None; // текущий тариф
     std::string subscriptionValidUntil;     // дата окончания подписки, формат "ГГГГ-ММ-ДД"
     bool isLoggedIn = false;                // выполнен ли вход
 };
 
 struct WatchProgress {
+    std::string login;              // чей это прогресс (логин или "guest")
     int movieId = 0;                // идентификатор фильма
     int lastPositionSec = 0;        // позиция просмотра в секундах от начала
     std::string updatedAt;          // когда обновлено, формат "ГГГГ-ММ-ДД ЧЧ:ММ:СС"
@@ -135,21 +144,30 @@ public:
     Storage(const Storage&) = delete;
     Storage& operator=(const Storage&) = delete;
 
-    // Чтение файла userdata.tsv при старте (не бросает исключений: битые
-    // строки просто пропускаются, отсутствующий файл = чистый профиль).
+    // Чтение файлов userdata.tsv и catalog.tsv при старте (не бросает
+    // исключений: битые строки просто пропускаются).
     void loadFromDisk();
 
     // ---- Профиль пользователя -------------------------------------------------
-    User getUserProfile() const;                     // копия профиля
+    User getUserProfile() const;                     // копия профиля текущего входа
     void saveUserProfile(const User& userProfile);   // память + диск, МОЖЕТ БРОСИТЬ исключение
     bool hasActiveSubscription() const;              // активна ли подписка на сегодня
+
+    // ---- Аккаунты: регистрация и вход (без исключений, возвращают результат) ---
+    bool hasAccount(const std::string& login) const;
+    int getAccountCount() const;
+    bool registerAccount(const std::string& login, const std::string& displayName,
+                         const std::string& passwordHash, std::string& errorMessage);
+    bool authenticateAccount(const std::string& login, const std::string& passwordHash,
+                             std::string& errorMessage);
+    void logoutAccount();
 
     // ---- Каталог --------------------------------------------------------------
     std::vector<Movie> getMovieCatalog() const;              // копия каталога
     std::optional<Movie> findMovie(int movieId) const;       // поиск по id
     std::vector<Movie> getTop250Slice() const;               // срез подборки «Топ-250»
 
-    // ---- Прогресс просмотра ---------------------------------------------------
+    // ---- Прогресс просмотра (у каждого аккаунта свой) -------------------------
     std::optional<WatchProgress> findWatchProgress(int movieId) const;
     std::vector<WatchProgress> getWatchHistory() const;
     void saveWatchProgress(const WatchProgress& progress);   // МОЖЕТ БРОСИТЬ исключение
@@ -179,42 +197,74 @@ private:
     std::string serializeCatalogLocked() const;
     int makeNextMovieIdLocked() const;
 
-    // Вспомогательные методы, которые вызываются только под уже взятым мьютексом
+    // --- внутренние помощники профилей и прогресса ---
     const Movie* findMovieLocked(int movieId) const;
     std::optional<WatchProgress> findWatchProgressLocked(int movieId) const;
+    const User* findAccountLocked(const std::string& login) const; // поиск для чтения
+    User* findAccountMutableLocked(const std::string& login);     // поиск для изменения
+    std::string progressOwnerLocked() const;   // логин текущего входа или "guest"
     std::string serializeUserDataLocked() const;
     void writeUserDataFileLocked() const;              // бросает std::runtime_error
     void writeUserDataFileNoThrowLocked() const noexcept;
 
     mutable std::mutex dataMutex;             // защищает все поля ниже
     std::vector<Movie> movieCatalog;          // наполняется в buildDemoCatalog()
-    User currentUser;                         // профиль текущего пользователя
-    std::vector<WatchProgress> watchProgressList; // прогресс по фильмам
+    std::vector<User> accounts;               // все зарегистрированные аккаунты
+    User currentUser;                         // профиль текущего входа
+    std::vector<WatchProgress> watchProgressList; // прогресс по фильмам (по всем аккаунтам)
 };
 
 // ---------------------------------------------------------------------------
-//  Консольные утилиты (реализация в Core.cpp)
+//  Пароли (учебный хеш: FNV-1a с солью-логином; НЕ криптостойкий, для курсовой)
+// ---------------------------------------------------------------------------
+std::string hashPassword(const std::string& login, const std::string& password);
+
+// ---------------------------------------------------------------------------
+//  «UI-кит» консоли (реализация в Core.cpp)
 // ---------------------------------------------------------------------------
 void enableVirtualTerminal();          // ANSI + UTF-8 в консоли Windows
 void clearScreen();                    // очистка экрана с сохранением темы
-void printSeparator(char symbol = '-', int length = kMenuWidth);
-void printAppHeader();                 // шапка приложения
-void printUserStatusLine(const User& userProfile);   // строка "гость / логин, подписка"
-void printMovieCard(const Movie& movie);             // карточка фильма целиком
-void printMovieTable(const std::vector<Movie>& movies); // таблица каталога
-std::string makeProgressBarText(int currentPositionSec, int totalPositionSec);
+
+std::size_t displayWidth(const std::string& text);          // ширина строки в символах (ANSI не считается)
+std::string padRight(const std::string& text, std::size_t targetWidth);
+std::string fitWidth(const std::string& text, std::size_t targetWidth);   // обрезка с «…»
+std::string repeatText(const std::string& piece, std::size_t count);
+
+void printSeparator(char symbol = '-', int length = kScreenWidth - 2); // тонкая линия
+void printBoxTop(const std::string& title = std::string()); // ╔═══╗ (+ заголовок)
+void printBoxSeparator();                                   // ╠═══╣
+void printBoxBottom();                                      // ╚═══╝
+void printBoxLine(const std::string& coloredText);           // ║ текст ║
+void printBoxMenuItem(int key, const std::string& caption, const std::string& hint = std::string());
+void printBoxHint(const std::string& hintText);
+
+void printAppHeader();                                      // логотип + статус пользователя
+void printScreenTitle(const std::string& screenTitle, const std::string& screenSubtitle = std::string());
+void printScreenFooter(const std::string& hintText);
+void printChoicePrompt();                    // «  Ваш выбор: » красным         // подсказка под меню
+void printUserStatusLine(const User& userProfile);
+void printMovieCard(const Movie& movie);                     // карточка фильма в рамке
+void printMovieTable(const std::vector<Movie>& movies);      // таблица каталога
 void printProgressBar(int currentPositionSec, int totalPositionSec);
+std::string makeProgressBarText(int currentPositionSec, int totalPositionSec);
+std::string makeCompactProgressText(int currentPositionSec, int totalPositionSec);
+
+void printMessageSuccess(const std::string& text);   // ✓
+void printMessageError(const std::string& text);     // ✗
+void printMessageWarning(const std::string& text);   // !
+void printMessageInfo(const std::string& text);      // ·
 
 int readInt(int minValue, int maxValue, int fallbackValue); // безопасный ввод числа
 std::string readLine(const std::string& prompt);
+std::string readPassword(const std::string& prompt);        // ввод пароля со звёздочками
 bool isInputClosed();                  // входной поток закончился (Ctrl+Z / конец файла)
 void waitForEnter();                   // пауза "нажмите Enter"
 std::string trimText(const std::string& text);
+std::string toLowerCase(const std::string& text); // корректно понижает регистр и для кириллицы
 int parseIntegerText(const std::string& text, int fallbackValue);   // разбор без исключений
 double parseDecimalText(const std::string& text, double fallbackValue);
 std::string makeTrailerUrl(int movieId);                            // ссылка на трейлер по id
 std::string makeStreamUrl(bool isSeries, int movieId);              // ссылка на поток по id
-std::string toLowerCase(const std::string& text); // корректно понижает регистр и для кириллицы
 
 bool consoleKeyPressed();              // нажата ли клавиша (без блокировки)
 int readConsoleKey();                  // прочитать код нажатой клавиши
@@ -234,7 +284,7 @@ bool openUrlInBrowser(const std::string& url);   // открыть ссылку 
 // ---------------------------------------------------------------------------
 //  Точки входа модулей
 // ---------------------------------------------------------------------------
-void runAccountModule();   // Account.cpp — личный кабинет
+void runAccountModule();   // Account.cpp — личный кабинет (вход и регистрация)
 void runCatalogModule();   // Catalog.cpp — каталог
 void runPaymentModule();   // Payment.cpp — оплата подписки
 void runTop250Module();    // Top250.cpp  — подборка «Топ-250»

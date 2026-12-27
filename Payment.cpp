@@ -71,18 +71,17 @@ std::string paymentMethodName(int paymentMethod) {
 }
 
 void printPlanTable() {
-    std::cout << "  " << RHS_COLOR_WHITE << "Тарифы RedHeadSound:" << RHS_COLOR_RESET << std::endl;
-    std::cout << "   " << kMenuItemMonth << " — «" << planToRussianText(SubscriptionPlan::Month) << "»: "
-              << planPriceRub(SubscriptionPlan::Month) << " руб. / "
-              << planDurationDays(SubscriptionPlan::Month) << " дн." << std::endl;
-    std::cout << "   " << kMenuItemQuarter << " — «" << planToRussianText(SubscriptionPlan::Quarter) << "»: "
-              << planPriceRub(SubscriptionPlan::Quarter) << " руб. / "
-              << planDurationDays(SubscriptionPlan::Quarter) << " дн."
-              << RHS_COLOR_GREEN << "  (выгоднее на 17%)" << RHS_COLOR_RESET << std::endl;
-    std::cout << "   " << kMenuItemYear << " — «" << planToRussianText(SubscriptionPlan::Year) << "»: "
-              << planPriceRub(SubscriptionPlan::Year) << " руб. / "
-              << planDurationDays(SubscriptionPlan::Year) << " дн."
-              << RHS_COLOR_GREEN << "  (выгоднее на 37%)" << RHS_COLOR_RESET << std::endl;
+    printBoxTop("Тарифы RedHeadSound");
+    printBoxMenuItem(kMenuItemMonth, "«" + planToRussianText(SubscriptionPlan::Month) + "»",
+                     std::to_string(planPriceRub(SubscriptionPlan::Month)) + " руб. / "
+                         + std::to_string(planDurationDays(SubscriptionPlan::Month)) + " дн.");
+    printBoxMenuItem(kMenuItemQuarter, "«" + planToRussianText(SubscriptionPlan::Quarter) + "»",
+                     std::to_string(planPriceRub(SubscriptionPlan::Quarter)) + " руб. / "
+                         + std::to_string(planDurationDays(SubscriptionPlan::Quarter)) + " дн. · выгоднее на 17%");
+    printBoxMenuItem(kMenuItemYear, "«" + planToRussianText(SubscriptionPlan::Year) + "»",
+                     std::to_string(planPriceRub(SubscriptionPlan::Year)) + " руб. / "
+                         + std::to_string(planDurationDays(SubscriptionPlan::Year)) + " дн. · выгоднее на 37%");
+    printBoxBottom();
 }
 
 // Проверка номера карты: ровно 16 цифр, без пробелов и букв.
@@ -118,29 +117,31 @@ void processPurchase(SubscriptionPlan selectedPlan) {
     const int durationDays = planDurationDays(selectedPlan);
 
     printAppHeader();
-    std::cout << "  " << RHS_COLOR_RED << RHS_COLOR_BOLD << "ОПЛАТА ПОДПИСКИ"
-              << RHS_COLOR_RESET << std::endl;
-    printSeparator('-');
-    std::cout << "  Тариф: " << RHS_COLOR_BRIGHT_RED << planToRussianText(selectedPlan) << RHS_COLOR_RESET
-              << RHS_COLOR_GRAY << "  |  " << durationDays << " дн.  |  "
-              << RHS_COLOR_WHITE << priceRub << " руб." << RHS_COLOR_RESET << std::endl;
-    printSeparator('-');
+    printScreenTitle("ОПЛАТА ПОДПИСКИ", "");
+    printBoxTop("Выбранный тариф");
+    printBoxLine(std::string(RHS_COLOR_BRIGHT_RED) + RHS_COLOR_BOLD + planToRussianText(selectedPlan)
+                 + RHS_COLOR_RESET + RHS_COLOR_GRAY + "  ·  " + std::to_string(durationDays)
+                 + " дн.  ·  " + RHS_COLOR_RESET + RHS_COLOR_WHITE + std::to_string(priceRub)
+                 + " руб." + RHS_COLOR_RESET);
+    printBoxBottom();
 
-    std::cout << "  Способ оплаты:" << std::endl;
-    std::cout << "   " << kPaymentMethodCard << " — банковская карта" << std::endl;
-    std::cout << "   " << kPaymentMethodSbp << " — СБП (по QR-коду)" << std::endl;
-    std::cout << "   " << kPaymentMethodWallet << " — электронный кошелёк" << std::endl;
-    std::cout << "   0 — отмена" << std::endl;
-    std::cout << "\n  Ваш выбор: ";
+    printBoxTop("Способ оплаты");
+    printBoxMenuItem(kPaymentMethodCard, "банковская карта", "");
+    printBoxMenuItem(kPaymentMethodSbp, "СБП (по QR-коду)", "");
+    printBoxMenuItem(kPaymentMethodWallet, "электронный кошелёк", "");
+    printBoxSeparator();
+    printBoxMenuItem(kConfirmNo, "Отмена", "");
+    printBoxBottom();
+    printChoicePrompt();
 
     const int paymentMethod = readInt(kConfirmNo, kPaymentMethodWallet, kInvalidChoice);
     if (isInputClosed() || paymentMethod == kConfirmNo) {
-        std::cout << "  " << RHS_COLOR_YELLOW << "Оплата отменена." << RHS_COLOR_RESET << std::endl;
+        printMessageWarning("Оплата отменена.");
         waitForEnter();
         return;
     }
     if (paymentMethod == kInvalidChoice) {
-        std::cout << "  " << RHS_COLOR_RED << "Нет такого способа оплаты." << RHS_COLOR_RESET << std::endl;
+        printMessageError("Нет такого способа оплаты.");
         waitForEnter();
         return;
     }
@@ -148,23 +149,22 @@ void processPurchase(SubscriptionPlan selectedPlan) {
     if (paymentMethod == kPaymentMethodCard) {
         const std::string cardNumber = readLine("  Номер карты (16 цифр, Enter — отмена): ");
         if (isInputClosed() || cardNumber.empty()) {
-            std::cout << "  " << RHS_COLOR_YELLOW << "Оплата отменена." << RHS_COLOR_RESET << std::endl;
+            printMessageWarning("Оплата отменена.");
             waitForEnter();
             return;
         }
         if (!isCardNumberValid(cardNumber)) {
-            std::cout << "  " << RHS_COLOR_RED
-                      << "Номер карты должен состоять ровно из 16 цифр." << RHS_COLOR_RESET << std::endl;
+            printMessageError("Номер карты должен состоять ровно из 16 цифр.");
             waitForEnter();
             return;
         }
     }
 
     std::cout << "\n  Списать " << RHS_COLOR_WHITE << priceRub << " руб." << RHS_COLOR_RESET
-              << " (" << paymentMethodName(paymentMethod) << ")? [1 — да, 0 — нет]: ";
+              << RHS_COLOR_GRAY << " (" << paymentMethodName(paymentMethod) << ")? " << RHS_COLOR_RESET
+              << "[1 — да, 0 — нет]: ";
     if (readInt(kConfirmNo, kConfirmYes, kConfirmNo) != kConfirmYes) {
-        std::cout << "  " << RHS_COLOR_YELLOW << "Оплата отменена пользователем."
-                  << RHS_COLOR_RESET << std::endl;
+        printMessageWarning("Оплата отменена пользователем.");
         waitForEnter();
         return;
     }
@@ -179,8 +179,7 @@ void processPurchase(SubscriptionPlan selectedPlan) {
 
     User workingUser = Storage::instance().getUserProfile();
     if (!workingUser.isLoggedIn) {
-        std::cout << "  " << RHS_COLOR_RED << "Ошибка: пользователь не вошёл в личный кабинет."
-                  << RHS_COLOR_RESET << std::endl;
+        printMessageError("Ошибка: пользователь не вошёл в личный кабинет.");
         waitForEnter();
         return;
     }
@@ -189,8 +188,7 @@ void processPurchase(SubscriptionPlan selectedPlan) {
     std::string newValidUntilDate;
     if (workingUser.plan != SubscriptionPlan::None && isDateNotExpired(workingUser.subscriptionValidUntil)) {
         newValidUntilDate = addDaysToDateText(workingUser.subscriptionValidUntil, durationDays);
-        std::cout << "  " << RHS_COLOR_GRAY << "Подписка продлевается с "
-                  << workingUser.subscriptionValidUntil << RHS_COLOR_RESET << std::endl;
+        printMessageInfo("подписка продлевается с " + workingUser.subscriptionValidUntil);
     } else {
         newValidUntilDate = addDaysToDateText(currentDateText(), durationDays);
     }
@@ -201,23 +199,26 @@ void processPurchase(SubscriptionPlan selectedPlan) {
 
     // ---- сохранение профиля: try здесь, catch в PaymentCatch.inc ----------
     if (!saveUserProfileSafely(workingUser)) {
-        std::cout << "  " << RHS_COLOR_YELLOW
-                  << "Подписка активирована в памяти, но файл записать не удалось."
-                  << RHS_COLOR_RESET << std::endl;
+        printMessageWarning("Подписка активирована в памяти, но файл записать не удалось.");
         waitForEnter();
         return;
     }
 
-    printSeparator('-');
-    std::cout << "  " << RHS_COLOR_GREEN << RHS_COLOR_BOLD << "Оплата принята." << RHS_COLOR_RESET << std::endl;
-    std::cout << "  Операция:   " << RHS_COLOR_WHITE << buildOrderNumber() << RHS_COLOR_RESET << std::endl;
-    std::cout << "  Тариф:      " << RHS_COLOR_WHITE << planToRussianText(selectedPlan) << RHS_COLOR_RESET << std::endl;
-    std::cout << "  Сумма:      " << RHS_COLOR_WHITE << priceRub << " руб." << RHS_COLOR_RESET << std::endl;
-    std::cout << "  Способ:     " << RHS_COLOR_WHITE << paymentMethodName(paymentMethod) << RHS_COLOR_RESET << std::endl;
-    std::cout << "  Действует до: " << RHS_COLOR_BRIGHT_RED << newValidUntilDate << RHS_COLOR_RESET
-              << RHS_COLOR_GRAY << " (осталось дней: " << daysRemainingUntil(newValidUntilDate) << ')'
-              << RHS_COLOR_RESET << std::endl;
-    printSeparator('-');
+    printMessageSuccess("Оплата принята.");
+    printBoxTop("Чек");
+    printBoxLine(std::string(RHS_COLOR_GRAY) + "операция      " + RHS_COLOR_RESET
+                 + RHS_COLOR_WHITE + buildOrderNumber() + RHS_COLOR_RESET);
+    printBoxLine(std::string(RHS_COLOR_GRAY) + "тариф         " + RHS_COLOR_RESET
+                 + RHS_COLOR_WHITE + planToRussianText(selectedPlan) + RHS_COLOR_RESET);
+    printBoxLine(std::string(RHS_COLOR_GRAY) + "сумма         " + RHS_COLOR_RESET
+                 + RHS_COLOR_WHITE + std::to_string(priceRub) + " руб." + RHS_COLOR_RESET);
+    printBoxLine(std::string(RHS_COLOR_GRAY) + "способ        " + RHS_COLOR_RESET
+                 + RHS_COLOR_WHITE + paymentMethodName(paymentMethod) + RHS_COLOR_RESET);
+    printBoxLine(std::string(RHS_COLOR_GRAY) + "действует до  " + RHS_COLOR_RESET
+                 + RHS_COLOR_BRIGHT_RED + RHS_COLOR_BOLD + newValidUntilDate + RHS_COLOR_RESET
+                 + RHS_COLOR_GRAY + "  (дней: " + std::to_string(daysRemainingUntil(newValidUntilDate)) + ")"
+                 + RHS_COLOR_RESET);
+    printBoxBottom();
     waitForEnter();
 }
 
@@ -226,30 +227,29 @@ void processPurchase(SubscriptionPlan selectedPlan) {
 // ---------------------------------------------------------------------------
 void processCancellation() {
     printAppHeader();
-    std::cout << "  " << RHS_COLOR_RED << RHS_COLOR_BOLD << "ОТМЕНА ПОДПИСКИ"
-              << RHS_COLOR_RESET << std::endl;
-    printSeparator('-');
+    printScreenTitle("ОТМЕНА ПОДПИСКИ", "тариф станет неактивным");
 
     User workingUser = Storage::instance().getUserProfile();
     if (!workingUser.isLoggedIn) {
-        std::cout << "  " << RHS_COLOR_YELLOW << "Сначала войдите в личный кабинет."
-                  << RHS_COLOR_RESET << std::endl;
+        printMessageWarning("Сначала войдите в личный кабинет.");
         waitForEnter();
         return;
     }
     if (workingUser.plan == SubscriptionPlan::None) {
-        std::cout << "  " << RHS_COLOR_GRAY << "Активной подписки нет — отменять нечего."
-                  << RHS_COLOR_RESET << std::endl;
+        printMessageInfo("Активной подписки нет — отменять нечего.");
         waitForEnter();
         return;
     }
 
-    std::cout << "  Текущий тариф: " << RHS_COLOR_WHITE << planToRussianText(workingUser.plan)
-              << RHS_COLOR_RESET << RHS_COLOR_GRAY << ", действует до "
-              << workingUser.subscriptionValidUntil << RHS_COLOR_RESET << std::endl;
+    printBoxTop("Текущая подписка");
+    printBoxLine(std::string(RHS_COLOR_BRIGHT_RED) + RHS_COLOR_BOLD + planToRussianText(workingUser.plan)
+                 + RHS_COLOR_RESET + RHS_COLOR_GRAY + "  ·  действует до " + RHS_COLOR_RESET
+                 + RHS_COLOR_WHITE + workingUser.subscriptionValidUntil + RHS_COLOR_RESET);
+    printBoxBottom();
+
     std::cout << "\n  Точно отменить подписку? [1 — да, 0 — нет]: ";
     if (readInt(kConfirmNo, kConfirmYes, kConfirmNo) != kConfirmYes) {
-        std::cout << "  " << RHS_COLOR_GRAY << "Подписка осталась без изменений." << RHS_COLOR_RESET << std::endl;
+        printMessageInfo("Подписка осталась без изменений.");
         waitForEnter();
         return;
     }
@@ -258,7 +258,7 @@ void processCancellation() {
     workingUser.subscriptionValidUntil.clear();
 
     if (saveUserProfileSafely(workingUser)) {   // try здесь, catch в PaymentCatch.inc
-        std::cout << "  " << RHS_COLOR_GREEN << "Подписка отменена." << RHS_COLOR_RESET << std::endl;
+        printMessageSuccess("Подписка отменена.");
     }
     waitForEnter();
 }
@@ -268,13 +268,9 @@ void processCancellation() {
 // ---------------------------------------------------------------------------
 void runPaymentErrorTest() {
     printAppHeader();
-    std::cout << "  " << RHS_COLOR_RED << RHS_COLOR_BOLD
-              << "Тест ошибки №3 (связка Payment.cpp / Core.cpp)"
-              << RHS_COLOR_RESET << std::endl;
-    printSeparator('-');
-    std::cout << "  Сохраняю профиль без логина: Core.cpp бросит std::invalid_argument,"
-              << std::endl;
-    std::cout << "  его поймает PaymentCatch.inc." << std::endl;
+    printScreenTitle("ТЕСТ ОШИБКИ №3", "Payment.cpp -> Core.cpp -> PaymentCatch.inc");
+    printMessageInfo("Сохраняю профиль без логина: Core.cpp бросит std::invalid_argument,");
+    printMessageInfo("его поймает PaymentCatch.inc.");
     printSeparator('-');
 
     User brokenProfile = Storage::instance().getUserProfile();
@@ -282,8 +278,8 @@ void runPaymentErrorTest() {
 
     const bool isProfileSaved = saveUserProfileSafely(brokenProfile);
     if (!isProfileSaved) {
-        std::cout << RHS_COLOR_GREEN << "\n  Именно так и должно быть: исключение поймано, "
-                  << "приложение продолжает работу." << RHS_COLOR_RESET << std::endl;
+        std::cout << std::endl;
+        printMessageSuccess("Именно так и должно быть: исключение поймано, приложение работает дальше.");
     }
     waitForEnter();
 }
@@ -298,15 +294,11 @@ void runPaymentModule() {
         const User currentUser = Storage::instance().getUserProfile();
 
         printAppHeader();
-        std::cout << "  " << RHS_COLOR_RED << RHS_COLOR_BOLD << "ОПЛАТА ПОДПИСКИ"
-                  << RHS_COLOR_RESET << std::endl;
-        printUserStatusLine(currentUser);
+        printScreenTitle("ОПЛАТА ПОДПИСКИ", "тарифы и срок действия");
 
         if (!currentUser.isLoggedIn) {
             printSeparator('-');
-            std::cout << "  " << RHS_COLOR_YELLOW
-                      << "Чтобы оформить подписку, нужно войти в личный кабинет."
-                      << RHS_COLOR_RESET << std::endl;
+            printMessageWarning("Чтобы оформить подписку, нужно войти в личный кабинет.");
             std::cout << "\n  Войти сейчас? [1 — да, 0 — назад]: ";
             if (readInt(kConfirmNo, kConfirmYes, kConfirmNo) == kConfirmYes) {
                 runAccountModule();
@@ -317,10 +309,12 @@ void runPaymentModule() {
 
         printSeparator('-');
         printPlanTable();
-        std::cout << "   " << kMenuItemCancelSubscription << " — Отменить подписку" << std::endl;
-        std::cout << "   " << kMenuItemErrorTest << " — Тест ошибки (сохранение профиля без логина)" << std::endl;
-        std::cout << "   " << kMenuItemBack << " — Назад в главное меню" << std::endl;
-        std::cout << "\n  Ваш выбор: ";
+        printBoxTop();
+        printBoxMenuItem(kMenuItemCancelSubscription, "Отменить подписку");
+        printBoxMenuItem(kMenuItemErrorTest, "Тест ошибки", "сохранение без логина");
+        printBoxMenuItem(kMenuItemBack, "Назад в главное меню");
+        printBoxBottom();
+        printChoicePrompt();
 
         const int menuChoice = readInt(kMenuItemBack, kMenuItemErrorTest, kInvalidChoice);
         if (isInputClosed()) {
@@ -342,7 +336,7 @@ void runPaymentModule() {
             case kMenuItemBack:
                 return;
             default:
-                std::cout << "  " << RHS_COLOR_RED << "Нет такого пункта меню." << RHS_COLOR_RESET << std::endl;
+                printMessageError("Нет такого пункта меню.");
                 waitForEnter();
                 break;
         }

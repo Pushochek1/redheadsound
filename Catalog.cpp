@@ -152,34 +152,31 @@ int runPlaybackSimulation(const Movie& movie, int startPositionSec) {
     const int totalPositionSec = movie.durationSec;
     int currentPositionSec = std::clamp(startPositionSec, 0, totalPositionSec);
 
-    std::cout << "\n  " << RHS_COLOR_GRAY << "Открываю поток: " << RHS_COLOR_WHITE
-              << movie.streamUrl << RHS_COLOR_RESET << std::endl;
+    std::cout << std::endl;
+    printMessageInfo("открываю поток: " + movie.streamUrl);
     if (Storage::instance().hasActiveSubscription()) {
-        std::cout << "  " << RHS_COLOR_GREEN << "Подписка активна — полный доступ." << RHS_COLOR_RESET << std::endl;
+        printMessageSuccess("Подписка активна — полный доступ.");
     } else {
-        std::cout << "  " << RHS_COLOR_YELLOW
-                  << "Демо-режим: подписка не активна (оформить — раздел «Оплата подписки»)."
-                  << RHS_COLOR_RESET << std::endl;
+        printMessageWarning("Демо-режим: подписка не активна (оформить — раздел «Оплата подписки»).");
     }
     if (movie.isSeries) {
-        std::cout << "  " << RHS_COLOR_GRAY << "Сериал: " << movie.episodeCount
-                  << " серий по " << formatDuration(movie.durationSec)
-                  << "; на экране длительность одной серии." << RHS_COLOR_RESET << std::endl;
+        printMessageInfo("сериал: " + std::to_string(movie.episodeCount) + " серий по "
+                         + formatDuration(movie.durationSec) + "; на экране длительность одной серии");
     }
-    std::cout << "  " << RHS_COLOR_GRAY << "Старт с позиции " << formatDuration(currentPositionSec)
-              << ", любая клавиша — пауза." << RHS_COLOR_RESET << std::endl;
+    printMessageInfo("старт с позиции " + formatDuration(currentPositionSec) + ", любая клавиша — пауза");
 
     currentPositionSec = playSimulationTicks(currentPositionSec, totalPositionSec, kPlaybackTickCount);
 
     while (currentPositionSec < totalPositionSec) {
-        std::cout << "  " << RHS_COLOR_GRAY
-                  << "пауза: " << kPauseResume << " — продолжить, "
-                  << kPauseSeekForward << " — +5 мин, "
-                  << kPauseSeekBackward << " — -5 мин, "
-                  << kPauseEnterMinute << " — ввести минуту, "
-                  << kPauseStopAndSave << " — остановить и сохранить"
-                  << RHS_COLOR_RESET << std::endl;
-        std::cout << "  Действие: ";
+        printBoxTop("Пауза");
+        printBoxMenuItem(kPauseResume, "Продолжить", "");
+        printBoxMenuItem(kPauseSeekForward, "Вперёд на 5 минут", "");
+        printBoxMenuItem(kPauseSeekBackward, "Назад на 5 минут", "");
+        printBoxMenuItem(kPauseEnterMinute, "Ввести минуту", "");
+        printBoxSeparator();
+        printBoxMenuItem(kPauseStopAndSave, "Остановить и сохранить", "");
+        printBoxBottom();
+        printChoicePrompt();
         const int pauseAction = readInt(kPauseResume, kPauseStopAndSave, kInvalidChoice);
         if (isInputClosed()) {
             break;
@@ -211,7 +208,7 @@ int runPlaybackSimulation(const Movie& movie, int startPositionSec) {
             case kPauseStopAndSave:
                 return currentPositionSec;
             default:
-                std::cout << "  " << RHS_COLOR_RED << "Нет такого действия." << RHS_COLOR_RESET << std::endl;
+                printMessageError("Нет такого действия.");
                 break;
         }
     }
@@ -225,8 +222,7 @@ int runPlaybackSimulation(const Movie& movie, int startPositionSec) {
 // ---------------------------------------------------------------------------
 void runTrailerScreen(const Movie& movie) {
     printAppHeader();
-    std::cout << "  " << RHS_COLOR_RED << RHS_COLOR_BOLD << "ТРЕЙЛЕР: " << movie.title
-              << RHS_COLOR_RESET << std::endl;
+    printScreenTitle("ТРЕЙЛЕР", movie.title);
     std::cout << "  " << RHS_COLOR_GRAY << "Ссылка: " << RHS_COLOR_WHITE << movie.trailerUrl
               << RHS_COLOR_RESET << std::endl;
     printSeparator('-');
@@ -281,14 +277,11 @@ void runWatchSession(const Movie& movie) {
 void runCatalogListScreen(CatalogFilter selectedFilter, const std::string& searchQuery) {
     while (true) {
         printAppHeader();
-        std::cout << "  " << RHS_COLOR_RED << RHS_COLOR_BOLD << "КАТАЛОГ"
-                  << RHS_COLOR_RESET << "  " << RHS_COLOR_GRAY << "| фильтр: "
-                  << filterDescription(selectedFilter);
+        std::string subtitle = "фильтр: " + filterDescription(selectedFilter);
         if (!searchQuery.empty()) {
-            std::cout << " | поиск: «" << searchQuery << "»";
+            subtitle += "  ·  поиск: «" + searchQuery + "»";
         }
-        std::cout << RHS_COLOR_RESET << std::endl;
-        printSeparator('-');
+        printScreenTitle("КАТАЛОГ", subtitle);
 
         std::vector<Movie> shownMovies = filterMovies(Storage::instance().getMovieCatalog(), selectedFilter);
         if (!searchQuery.empty()) {
@@ -299,7 +292,7 @@ void runCatalogListScreen(CatalogFilter selectedFilter, const std::string& searc
 
         if (shownMovies.empty()) {
             std::cout << "  0 — назад" << std::endl;
-            std::cout << "\n  Ваш выбор: ";
+            printChoicePrompt();
             (void)readInt(0, 0, 0);
             return;
         }
@@ -336,14 +329,18 @@ bool openMovieScreen(int movieId) {
     while (true) {
         printAppHeader();
         printMovieCard(movie);
-        std::cout << "   1 — Смотреть (симуляция потока, позиция сохраняется)" << std::endl;
-        std::cout << "   2 — Смотреть трейлер" << std::endl;
-        std::cout << "   3 — Перемотать на позицию" << std::endl;
-        std::cout << "   4 — Сохранить текущую позицию в файл" << std::endl;
-        std::cout << "   8 — Сбросить прогресс просмотра" << std::endl;
-        std::cout << "   " << kMenuErrorTest << " — Тест ошибки (записать позицию -1)" << std::endl;
-        std::cout << "   " << kMenuBack << " — Назад" << std::endl;
-        std::cout << "\n  Ваш выбор: ";
+
+        printBoxTop("Что делаем с этим фильмом?");
+        printBoxMenuItem(kMenuPlayMovie, "Смотреть", "симуляция потока, позиция сохраняется");
+        printBoxMenuItem(kMenuPlayTrailer, "Смотреть трейлер", "откроется ссылка на трейлер");
+        printBoxMenuItem(kMenuSeek, "Перемотать на позицию", "ввод минуты вручную");
+        printBoxMenuItem(kMenuSavePosition, "Сохранить позицию в файл", kUserDataFileName);
+        printBoxMenuItem(kMenuResetProgress, "Сбросить прогресс просмотра", "");
+        printBoxSeparator();
+        printBoxMenuItem(kMenuErrorTest, "Тест ошибки", "записать позицию -1");
+        printBoxMenuItem(kMenuBack, "Назад", "к списку");
+        printBoxBottom();
+        printChoicePrompt();
 
         const int menuChoice = readInt(kMenuBack, kMenuErrorTest, kInvalidChoice);
         if (isInputClosed()) {
@@ -434,7 +431,7 @@ bool openMovieScreen(int movieId) {
                 return true;
 
             default:
-                std::cout << "  " << RHS_COLOR_RED << "Нет такого пункта меню." << RHS_COLOR_RESET << std::endl;
+                printMessageError("Нет такого пункта меню.");
                 waitForEnter();
                 break;
         }
@@ -451,19 +448,17 @@ void runCatalogModule() {
         const std::size_t seriesCount = filterMovies(allMovies, CatalogFilter::SeriesOnly).size();
 
         printAppHeader();
-        std::cout << "  " << RHS_COLOR_RED << RHS_COLOR_BOLD << "ВЫБОР ФИЛЬМА ИЛИ СЕРИАЛА"
-                  << RHS_COLOR_RESET << std::endl;
-        printUserStatusLine(Storage::instance().getUserProfile());
-        printSeparator('-');
-        std::cout << "   1 — Все фильмы и сериалы (" << allMovies.size() << ")" << std::endl;
-        std::cout << "   2 — Только фильмы (" << filmCount << ")" << std::endl;
-        std::cout << "   3 — Только сериалы (" << seriesCount << ")" << std::endl;
-        std::cout << "   4 — Поиск по названию или жанру" << std::endl;
-        std::cout << "   " << kMenuBack << " — Назад в главное меню" << std::endl;
-        std::cout << "  " << RHS_COLOR_GRAY
-                  << "Добавление, изменение и удаление фильмов — пункт 5 главного меню "
-                  << "(панель администратора)." << RHS_COLOR_RESET << std::endl;
-        std::cout << "\n  Ваш выбор: ";
+        printScreenTitle("ВЫБОР ФИЛЬМА ИЛИ СЕРИАЛА", "каталог, поиск, карточки");
+        printBoxTop("Что смотрим?");
+        printBoxMenuItem(1, "Все фильмы и сериалы", std::to_string(allMovies.size()) + " в каталоге");
+        printBoxMenuItem(2, "Только фильмы", std::to_string(filmCount) + " шт.");
+        printBoxMenuItem(3, "Только сериалы", std::to_string(seriesCount) + " шт.");
+        printBoxMenuItem(4, "Поиск по названию или жанру", "");
+        printBoxSeparator();
+        printBoxMenuItem(kMenuBack, "Назад в главное меню", "");
+        printBoxBottom();
+        printMessageInfo("добавление, изменение и удаление фильмов — пункт 5 главного меню (панель администратора)");
+        printChoicePrompt();
 
         const int menuChoice = readInt(kMenuBack, 4, kInvalidChoice);
         if (isInputClosed()) {
@@ -492,7 +487,7 @@ void runCatalogModule() {
             case kMenuBack:
                 return;
             default:
-                std::cout << "  " << RHS_COLOR_RED << "Нет такого пункта меню." << RHS_COLOR_RESET << std::endl;
+                printMessageError("Нет такого пункта меню.");
                 waitForEnter();
                 break;
         }

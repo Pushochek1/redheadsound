@@ -1,4 +1,4 @@
-// ===========================================================================
+﻿// ===========================================================================
 //  RedHeadSound — локальный консольный онлайн-кинотеатр (C++17, MSVC 2022)
 //  Файл: Admin.cpp — МОДУЛЬ 5 «Панель администратора»
 //
@@ -146,28 +146,25 @@ int currentYearValue() {
 // ---------------------------------------------------------------------------
 bool authenticateAdmin() {
     printAppHeader();
-    std::cout << "  " << RHS_COLOR_RED << RHS_COLOR_BOLD << "ВХОД В ПАНЕЛЬ АДМИНИСТРАТОРА"
-              << RHS_COLOR_RESET << std::endl;
-    printSeparator('-');
-    std::cout << "  " << RHS_COLOR_GRAY << "Доступ по умолчанию: логин «" << kAdminLogin
-              << "», пароль «" << kAdminPassword << "»" << RHS_COLOR_RESET << std::endl;
+    printScreenTitle("ВХОД В ПАНЕЛЬ АДМИНИСТРАТОРА", "только для администратора");
+    printMessageInfo(std::string("доступ по умолчанию: логин «") + kAdminLogin + "», пароль «"
+                     + kAdminPassword + "»");
 
     const std::string enteredLogin = readLine("\n  Логин администратора (Enter — отмена): ");
     if (isInputClosed() || enteredLogin.empty()) {
         return false;
     }
-    const std::string enteredPassword = readLine("  Пароль: ");
+    const std::string enteredPassword = readPassword("  Пароль: ");
     if (isInputClosed()) {
         return false;
     }
 
     if (enteredLogin == kAdminLogin && enteredPassword == kAdminPassword) {
-        std::cout << "  " << RHS_COLOR_GREEN << "Доступ разрешён." << RHS_COLOR_RESET << std::endl;
+        printMessageSuccess("Доступ разрешён.");
         return true;
     }
 
-    std::cout << "  " << RHS_COLOR_RED << "Ошибка входа: неверный логин или пароль."
-              << RHS_COLOR_RESET << std::endl;
+    printMessageError("Ошибка входа: неверный логин или пароль.");
     waitForEnter();
     return false;
 }
@@ -281,9 +278,7 @@ std::optional<Movie> selectMovieFromCatalog() {
 // ---------------------------------------------------------------------------
 void runAddMovieScreen() {
     printAppHeader();
-    std::cout << "  " << RHS_COLOR_RED << RHS_COLOR_BOLD << "ДОБАВЛЕНИЕ ФИЛЬМА/СЕРИАЛА"
-              << RHS_COLOR_RESET << std::endl;
-
+    printScreenTitle("ДОБАВЛЕНИЕ ФИЛЬМА/СЕРИАЛА", "");
     Movie newMovie;
     newMovie.id = Storage::instance().makeNextMovieId();   // id выдаётся заранее: он нужен для ссылок
     newMovie.releaseYear = currentYearValue();
@@ -331,9 +326,7 @@ void runAddMovieScreen() {
 // ---------------------------------------------------------------------------
 void runEditMovieScreen() {
     printAppHeader();
-    std::cout << "  " << RHS_COLOR_RED << RHS_COLOR_BOLD << "ИЗМЕНЕНИЕ ФИЛЬМА/СЕРИАЛА"
-              << RHS_COLOR_RESET << std::endl;
-
+    printScreenTitle("ИЗМЕНЕНИЕ ФИЛЬМА/СЕРИАЛА", "");
     const std::optional<Movie> selectedMovie = selectMovieFromCatalog();
     if (!selectedMovie.has_value()) {
         waitForEnter();
@@ -379,9 +372,7 @@ void runEditMovieScreen() {
 // ---------------------------------------------------------------------------
 void runDeleteMovieScreen() {
     printAppHeader();
-    std::cout << "  " << RHS_COLOR_RED << RHS_COLOR_BOLD << "УДАЛЕНИЕ ФИЛЬМА/СЕРИАЛА"
-              << RHS_COLOR_RESET << std::endl;
-
+    printScreenTitle("УДАЛЕНИЕ ФИЛЬМА/СЕРИАЛА", "");
     const std::optional<Movie> selectedMovie = selectMovieFromCatalog();
     if (!selectedMovie.has_value()) {
         waitForEnter();
@@ -416,10 +407,8 @@ void runAdminCatalogScreen() {
     const std::vector<Movie> catalogMovies = Storage::instance().getMovieCatalog();
 
     printAppHeader();
-    std::cout << "  " << RHS_COLOR_RED << RHS_COLOR_BOLD << "КАТАЛОГ"
-              << RHS_COLOR_RESET << "  " << RHS_COLOR_GRAY << "| всего позиций: "
-              << catalogMovies.size() << " · файл " << kCatalogFileName << RHS_COLOR_RESET << std::endl;
-    printSeparator('-');
+    printScreenTitle("КАТАЛОГ",
+                     std::to_string(catalogMovies.size()) + " позиций  ·  файл " + kCatalogFileName);
     printMovieTable(catalogMovies);
     printSeparator('-');
     waitForEnter();
@@ -439,17 +428,19 @@ void runAdminModule() {
         const std::size_t movieCount = Storage::instance().getMovieCatalog().size();
 
         printAppHeader();
-        std::cout << "  " << RHS_COLOR_RED << RHS_COLOR_BOLD << "ПАНЕЛЬ АДМИНИСТРАТОРА"
-                  << RHS_COLOR_RESET << std::endl;
-        std::cout << "  " << RHS_COLOR_GRAY << "Фильмов и сериалов в каталоге: " << movieCount
-                  << " · изменения пишутся в " << kCatalogFileName << RHS_COLOR_RESET << std::endl;
-        printSeparator('-');
-        std::cout << "   " << kMenuAdd << " — Добавить фильм/сериал" << std::endl;
-        std::cout << "   " << kMenuEdit << " — Изменить фильм/сериал" << std::endl;
-        std::cout << "   " << kMenuDelete << " — Удалить фильм/сериал" << std::endl;
-        std::cout << "   " << kMenuShowCatalog << " — Показать каталог" << std::endl;
-        std::cout << "   " << kMenuBack << " — Выйти из панели администратора" << std::endl;
-        std::cout << "\n  Ваш выбор: ";
+        printScreenTitle("ПАНЕЛЬ АДМИНИСТРАТОРА", "каталог и подборка");
+        printMessageInfo("фильмов и сериалов в каталоге: " + std::to_string(movieCount)
+                         + "  ·  изменения пишутся в " + std::string(kCatalogFileName));
+
+        printBoxTop("Действия администратора");
+        printBoxMenuItem(kMenuAdd, "Добавить фильм/сериал", "описание и трейлер");
+        printBoxMenuItem(kMenuEdit, "Изменить фильм/сериал", "правка полей каталога");
+        printBoxMenuItem(kMenuDelete, "Удалить фильм/сериал", "с подтверждением");
+        printBoxMenuItem(kMenuShowCatalog, "Показать каталог", "");
+        printBoxSeparator();
+        printBoxMenuItem(kMenuBack, "Выйти из панели администратора", "");
+        printBoxBottom();
+        printChoicePrompt();
 
         const int menuChoice = readInt(kMenuBack, kMenuShowCatalog, kInvalidChoice);
         if (isInputClosed()) {
@@ -458,8 +449,7 @@ void runAdminModule() {
 
         switch (menuChoice) {
             case kMenuAdd:
-                std::cout << "  " << RHS_COLOR_GRAY << "Нажатие кнопки «добавить»."
-                          << RHS_COLOR_RESET << std::endl;
+                printMessageInfo("Нажатие кнопки «добавить».");
                 runAddMovieScreen();
                 break;
             case kMenuEdit:
@@ -474,8 +464,7 @@ void runAdminModule() {
             case kMenuBack:
                 return;
             default:
-                std::cout << "  " << RHS_COLOR_RED << "Нет такого пункта меню."
-                          << RHS_COLOR_RESET << std::endl;
+                printMessageError("Нет такого пункта меню.");
                 waitForEnter();
                 break;
         }
