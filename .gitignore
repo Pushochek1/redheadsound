@@ -8,6 +8,7 @@ obj/
 *.pdb
 *.obj
 *.exe
+!RedHeadSound.exe
 Debug/
 Release/
 
